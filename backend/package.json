@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "start": "node server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "node --watch server.js",
+    "test": "node test_phase1.js && node test_phase2.js && node test_phase3.js && node test_phase4.js && node test_phase5.js"
   },
   "keywords": [],
   "author": "",

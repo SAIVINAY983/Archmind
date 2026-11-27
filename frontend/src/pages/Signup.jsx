@@ -1,115 +1,211 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { User, Mail, ArrowRight } from 'lucide-react';
 import { authAPI } from '../services/api';
-import { Layout, Mail, Lock, User, LifeBuoy } from 'lucide-react';
-import { motion } from 'framer-motion';
+import AuthLayout from '../components/auth/AuthLayout';
+import AuthInput from '../components/auth/AuthInput';
+import PasswordInput from '../components/auth/PasswordInput';
+import PasswordStrengthIndicator from '../components/auth/PasswordStrengthIndicator';
+import AuthButton from '../components/auth/AuthButton';
+import AuthAlert from '../components/auth/AuthAlert';
 
 const Signup = () => {
-  const [formData, setFormData] = useState({ name: '', email: '', password: '' });
-  const [error, setError] = useState('');
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+  });
+  const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
+  const validate = () => {
+    const newErrors = {};
+
+    if (!formData.name.trim()) {
+      newErrors.name = 'Please enter your full name.';
+    }
+
+    if (!formData.email.trim()) {
+      newErrors.email = 'Please enter your email address.';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+      newErrors.email = 'Please enter a valid email address.';
+    }
+
+    if (!formData.password) {
+      newErrors.password = 'Password is required.';
+    } else if (formData.password.length < 6) {
+      newErrors.password = 'Password must be at least 6 characters.';
+    }
+
+    if (!formData.confirmPassword) {
+      newErrors.confirmPassword = 'Please confirm your password.';
+    } else if (formData.password !== formData.confirmPassword) {
+      newErrors.confirmPassword = 'Passwords do not match.';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setServerError('');
+
+    if (!validate()) return;
+    if (loading) return;
+
     setLoading(true);
-    setError('');
+
     try {
-      const { data } = await authAPI.signup(formData);
+      // Backend expects: { name, email, password }
+      const payload = {
+        name: formData.name.trim(),
+        email: formData.email.trim().toLowerCase(),
+        password: formData.password,
+      };
+
+      const { data } = await authAPI.signup(payload);
+
+      // Preserve existing token handling & session
       localStorage.setItem('token', data.token);
       localStorage.setItem('user', JSON.stringify(data.user));
+
+      // Redirect to dashboard
       navigate('/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || 'Something went wrong');
+      const message =
+        err.response?.data?.message ||
+        'Unable to create account. Please check your information and try again.';
+      setServerError(message);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="glass w-full max-w-md rounded-2xl p-8 shadow-[0_0_40px_rgba(0,0,0,0.6)] border border-slate-700/50 relative overflow-hidden"
-      >
-        <div className="absolute -top-32 -right-32 w-64 h-64 bg-primary-500/10 blur-[60px] rounded-full pointer-events-none"></div>
-        <div className="absolute -bottom-32 -left-32 w-64 h-64 bg-emerald-500/10 blur-[60px] rounded-full pointer-events-none"></div>
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary-500/20 text-primary-400">
-            <Layout size={28} />
-          </div>
-          <h1 className="text-3xl font-bold font-heading gradient-text tracking-wide relative z-10">ArchMind</h1>
-          <p className="text-slate-400">Create your account to start designing</p>
+    <AuthLayout mode="signup">
+      <div className="space-y-6">
+        {/* Form Heading */}
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold font-heading text-white tracking-tight">
+            Create your account
+          </h1>
+          <p className="mt-2 text-sm text-slate-400">
+            Get started with your AI-powered architecture workspace.
+          </p>
         </div>
 
-        {error && (
-          <div className="mb-4 bg-red-500/10 border border-red-500/50 text-red-500 p-3 rounded-lg text-sm">
-            {error}
-          </div>
-        )}
+        {/* Server Error Alert */}
+        {serverError && <AuthAlert type="error" message={serverError} />}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-slate-400 mb-1">Full Name</label>
-            <div className="relative">
-              <User className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-primary-400 transition-colors" size={18} />
-              <input
-                type="text"
-                required
-                className="w-full rounded-lg bg-dark-800/80 border border-slate-700/50 py-2.5 pl-10 pr-4 text-white placeholder-slate-500 outline-none focus:border-primary-400 focus:shadow-[0_0_10px_rgba(56,189,248,0.2)] transition-all duration-300"
-                placeholder="John Doe"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-400 mb-1">Email Address</label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-primary-400 transition-colors" size={18} />
-              <input
-                type="email"
-                required
-                className="w-full rounded-lg bg-dark-800/80 border border-slate-700/50 py-2.5 pl-10 pr-4 text-white placeholder-slate-500 outline-none focus:border-primary-400 focus:shadow-[0_0_10px_rgba(56,189,248,0.2)] transition-all duration-300"
-                placeholder="you@example.com"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-400 mb-1">Password</label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-primary-400 transition-colors" size={18} />
-              <input
-                type="password"
-                required
-                className="w-full rounded-lg bg-dark-800/80 border border-slate-700/50 py-2.5 pl-10 pr-4 text-white placeholder-slate-500 outline-none focus:border-primary-400 focus:shadow-[0_0_10px_rgba(56,189,248,0.2)] transition-all duration-300"
-                placeholder="••••••••"
-                value={formData.password}
-                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-              />
-            </div>
-          </div>
-          <button
-            type="submit"
+        {/* Registration Form */}
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          {/* Full Name */}
+          <AuthInput
+            id="signup-name"
+            name="name"
+            type="text"
+            label="Full Name"
+            placeholder="Ada Lovelace"
+            value={formData.name}
+            onChange={(e) => {
+              setFormData({ ...formData, name: e.target.value });
+              if (errors.name) setErrors({ ...errors, name: null });
+            }}
+            icon={User}
+            error={errors.name}
+            autoComplete="name"
             disabled={loading}
-            className="w-full rounded-lg bg-primary-600/90 py-3 mt-2 font-semibold text-white hover:bg-primary-500 transition-all duration-300 hover:shadow-[0_0_20px_rgba(56,189,248,0.5)] border border-primary-500/50 disabled:opacity-50 disabled:cursor-not-allowed relative overflow-hidden group"
+            required
+          />
+
+          {/* Email Address */}
+          <AuthInput
+            id="signup-email"
+            name="email"
+            type="email"
+            label="Email Address"
+            placeholder="you@example.com"
+            value={formData.email}
+            onChange={(e) => {
+              setFormData({ ...formData, email: e.target.value });
+              if (errors.email) setErrors({ ...errors, email: null });
+            }}
+            icon={Mail}
+            error={errors.email}
+            autoComplete="email"
+            disabled={loading}
+            required
+          />
+
+          {/* Password */}
+          <div className="space-y-2">
+            <PasswordInput
+              id="signup-password"
+              name="password"
+              label="Password"
+              placeholder="Create a strong password"
+              value={formData.password}
+              onChange={(e) => {
+                setFormData({ ...formData, password: e.target.value });
+                if (errors.password) setErrors({ ...errors, password: null });
+                if (errors.confirmPassword && formData.confirmPassword === e.target.value) {
+                  setErrors({ ...errors, password: null, confirmPassword: null });
+                }
+              }}
+              error={errors.password}
+              autoComplete="new-password"
+              disabled={loading}
+              required
+            />
+            {/* Transparent Password Strength Indicator */}
+            <PasswordStrengthIndicator password={formData.password} />
+          </div>
+
+          {/* Confirm Password */}
+          <PasswordInput
+            id="signup-confirm-password"
+            name="confirmPassword"
+            label="Confirm Password"
+            placeholder="Repeat your password"
+            value={formData.confirmPassword}
+            onChange={(e) => {
+              setFormData({ ...formData, confirmPassword: e.target.value });
+              if (errors.confirmPassword) setErrors({ ...errors, confirmPassword: null });
+            }}
+            error={errors.confirmPassword}
+            autoComplete="new-password"
+            disabled={loading}
+            required
+          />
+
+          {/* Submit Button */}
+          <AuthButton
+            type="submit"
+            loading={loading}
+            loadingText="Creating account..."
+            className="mt-2"
           >
-            <div className="absolute inset-0 bg-white/20 -translate-x-[150%] skew-x-12 group-hover:animate-[shimmer_1.5s_infinite]"></div>
-            <span className="relative z-10">{loading ? 'Creating account...' : 'Sign up'}</span>
-          </button>
+            <span>Create My Account</span>
+            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+          </AuthButton>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-400">
+        {/* Link to Login */}
+        <div className="pt-4 border-t border-slate-800/80 text-center text-sm text-slate-400">
           Already have an account?{' '}
-          <Link to="/login" className="text-primary-400 hover:text-primary-300 transition-all">
-            Log in
+          <Link
+            to="/login"
+            className="font-medium text-primary-400 hover:text-primary-300 hover:underline transition-colors"
+          >
+            Sign in
           </Link>
-        </p>
-      </motion.div>
-    </div>
+        </div>
+      </div>
+    </AuthLayout>
   );
 };
 

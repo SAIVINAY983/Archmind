@@ -1,101 +1,177 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Mail, ArrowRight } from 'lucide-react';
 import { authAPI } from '../services/api';
-import { Layout, Mail, Lock } from 'lucide-react';
-import { motion } from 'framer-motion';
+import AuthLayout from '../components/auth/AuthLayout';
+import AuthInput from '../components/auth/AuthInput';
+import PasswordInput from '../components/auth/PasswordInput';
+import AuthButton from '../components/auth/AuthButton';
+import AuthAlert from '../components/auth/AuthAlert';
 
 const Login = () => {
   const [formData, setFormData] = useState({ email: '', password: '' });
-  const [error, setError] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
+  // Load remembered email on mount if previously saved
+  useEffect(() => {
+    const savedEmail = localStorage.getItem('archmind_remembered_email');
+    if (savedEmail) {
+      setFormData((prev) => ({ ...prev, email: savedEmail }));
+      setRememberMe(true);
+    }
+  }, []);
+
+  const validate = () => {
+    const newErrors = {};
+    if (!formData.email.trim()) {
+      newErrors.email = 'Please enter your email address.';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+      newErrors.email = 'Please enter a valid email address.';
+    }
+
+    if (!formData.password) {
+      newErrors.password = 'Password is required.';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setServerError('');
+
+    if (!validate()) return;
+    if (loading) return;
+
     setLoading(true);
-    setError('');
+
     try {
-      const { data } = await authAPI.login(formData);
+      const payload = {
+        email: formData.email.trim().toLowerCase(),
+        password: formData.password,
+      };
+
+      const { data } = await authAPI.login(payload);
+
+      // Safe remember-me handling (stores only email address, NEVER passwords)
+      if (rememberMe) {
+        localStorage.setItem('archmind_remembered_email', payload.email);
+      } else {
+        localStorage.removeItem('archmind_remembered_email');
+      }
+
+      // Preserve existing token handling & user session
       localStorage.setItem('token', data.token);
       localStorage.setItem('user', JSON.stringify(data.user));
+
+      // Redirect directly to dashboard
       navigate('/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || 'Invalid email or password');
+      const message =
+        err.response?.data?.message ||
+        'Unable to sign in. Please verify your credentials and try again.';
+      setServerError(message);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <motion.div 
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="glass w-full max-w-md rounded-2xl p-8 shadow-[0_0_40px_rgba(0,0,0,0.6)] border border-slate-700/50 relative overflow-hidden"
-      >
-        <div className="absolute -top-32 -right-32 w-64 h-64 bg-primary-500/10 blur-[60px] rounded-full pointer-events-none"></div>
-        <div className="absolute -bottom-32 -left-32 w-64 h-64 bg-accent-500/10 blur-[60px] rounded-full pointer-events-none"></div>
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary-500/20 text-primary-400">
-            <Layout size={28} />
-          </div>
-          <h1 className="text-3xl font-bold font-heading gradient-text tracking-wide relative z-10">ArchMind</h1>
-          <p className="text-slate-400">Welcome back to ArchMind</p>
+    <AuthLayout mode="login">
+      <div className="space-y-6">
+        {/* Form Heading */}
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold font-heading text-white tracking-tight">
+            Welcome back
+          </h1>
+          <p className="mt-2 text-sm text-slate-400">
+            Sign in to continue to your ArchMind workspace.
+          </p>
         </div>
 
-        {error && (
-          <div className="mb-4 bg-red-500/10 border border-red-500/50 text-red-500 p-3 rounded-lg text-sm">
-            {error}
-          </div>
-        )}
+        {/* Server Error Alert */}
+        {serverError && <AuthAlert type="error" message={serverError} />}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-slate-400 mb-1">Email Address</label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-primary-400 transition-colors" size={18} />
-              <input
-                type="email"
-                required
-                className="w-full rounded-lg bg-dark-800/80 border border-slate-700/50 py-2.5 pl-10 pr-4 text-white placeholder-slate-500 outline-none focus:border-primary-400 focus:shadow-[0_0_10px_rgba(56,189,248,0.2)] transition-all duration-300"
-                placeholder="you@example.com"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-400 mb-1">Password</label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-primary-400 transition-colors" size={18} />
-              <input
-                type="password"
-                required
-                className="w-full rounded-lg bg-dark-800/80 border border-slate-700/50 py-2.5 pl-10 pr-4 text-white placeholder-slate-500 outline-none focus:border-primary-400 focus:shadow-[0_0_10px_rgba(56,189,248,0.2)] transition-all duration-300"
-                placeholder="••••••••"
-                value={formData.password}
-                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-              />
-            </div>
-          </div>
-          <button
-            type="submit"
+        {/* Login Form */}
+        <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+          <AuthInput
+            id="login-email"
+            name="email"
+            type="email"
+            label="Email Address"
+            placeholder="you@example.com"
+            value={formData.email}
+            onChange={(e) => {
+              setFormData({ ...formData, email: e.target.value });
+              if (errors.email) setErrors({ ...errors, email: null });
+            }}
+            icon={Mail}
+            error={errors.email}
+            autoComplete="email"
             disabled={loading}
-            className="w-full rounded-lg bg-primary-600/90 py-3 mt-2 font-semibold text-white hover:bg-primary-500 transition-all duration-300 hover:shadow-[0_0_20px_rgba(56,189,248,0.5)] border border-primary-500/50 disabled:opacity-50 disabled:cursor-not-allowed relative overflow-hidden group"
+            required
+          />
+
+          <div className="space-y-2">
+            <PasswordInput
+              id="login-password"
+              name="password"
+              label="Password"
+              placeholder="••••••••"
+              value={formData.password}
+              onChange={(e) => {
+                setFormData({ ...formData, password: e.target.value });
+                if (errors.password) setErrors({ ...errors, password: null });
+              }}
+              error={errors.password}
+              autoComplete="current-password"
+              disabled={loading}
+              required
+            />
+
+            {/* Remember Me Toggle */}
+            <div className="flex items-center justify-between pt-1 text-xs">
+              <label className="flex items-center gap-2 cursor-pointer select-none text-slate-400 hover:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-700 bg-slate-900 text-primary-500 focus:ring-primary-500/20 focus:ring-offset-0"
+                  disabled={loading}
+                />
+                <span>Remember my email</span>
+              </label>
+            </div>
+          </div>
+
+          <AuthButton
+            type="submit"
+            loading={loading}
+            loadingText="Signing in..."
+            className="mt-2"
           >
-            <div className="absolute inset-0 bg-white/20 -translate-x-[150%] skew-x-12 group-hover:animate-[shimmer_1.5s_infinite]"></div>
-            <span className="relative z-10">{loading ? 'Logging in...' : 'Log in'}</span>
-          </button>
+            <span>Sign In to ArchMind</span>
+            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+          </AuthButton>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-400">
-          Don't have an account?{' '}
-          <Link to="/signup" className="text-primary-400 hover:text-primary-300 transition-all">
-            Sign up
+        {/* Link to Registration */}
+        <div className="pt-4 border-t border-slate-800/80 text-center text-sm text-slate-400">
+          New to ArchMind?{' '}
+          <Link
+            to="/signup"
+            className="font-medium text-primary-400 hover:text-primary-300 hover:underline transition-colors"
+          >
+            Create an account
           </Link>
-        </p>
-      </motion.div>
-    </div>
+        </div>
+      </div>
+    </AuthLayout>
   );
 };
 

@@ -1,0 +1,30 @@
+{
+  "name": "archmind-workspace",
+  "version": "2.0.0",
+  "description": "ArchMind 2.0 - AI-Powered Software Architecture & Cloud Engineering Engine",
+  "private": true,
+  "scripts": {
+    "start": "npm run dev:backend",
+    "dev:backend": "npm --prefix backend run dev",
+    "start:backend": "npm --prefix backend start",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:frontend": "npm --prefix frontend run build",
+    "test:all": "node backend/test_phase1.js && node backend/test_phase2.js && node backend/test_phase3.js && node backend/test_phase4.js && node backend/test_phase5.js",
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "git:status": "git status",
+    "git:add": "git add .",
+    "git:commit": "git commit -m \"feat: ArchMind 2.0 - Landing page, modern auth, and enterprise dashboard upgrade\"",
+    "git:push": "git push origin main",
+    "git:sync": "git add . && git commit -m \"feat: ArchMind 2.0 - Landing page, modern auth, and enterprise dashboard upgrade\" && git push origin main"
+  },
+  "keywords": [
+    "archmind",
+    "architecture",
+    "cloud",
+    "ai",
+    "react",
+    "express"
+  ],
+  "author": "ArchMind Team",
+  "license": "ISC"
+}

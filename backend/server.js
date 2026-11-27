@@ -1,3 +1,17 @@
+const dns = require('dns');
+// Fix Windows / c-ares DNS resolution for MongoDB Atlas SRV records
+try {
+  if (dns.setDefaultResultOrder) {
+    dns.setDefaultResultOrder('ipv4first');
+  }
+  const currentServers = dns.getServers();
+  if (currentServers.includes('127.0.0.1')) {
+    dns.setServers(['8.8.8.8', '1.1.1.1', ...currentServers]);
+  }
+} catch (e) {
+  // Fallback gracefully if custom DNS is prohibited
+}
+
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
@@ -15,6 +29,10 @@ app.use(express.json());
 // Routes
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/generate', require('./routes/generate'));
+app.use('/api/architecture', require('./routes/architecture'));
+app.use('/api/assistant', require('./routes/assistant'));
+app.use('/api/developer', require('./routes/developer'));
+app.use('/api/cloud', require('./routes/cloud'));
 
 app.get('/', (req, res) => {
   res.send('ArchMind API is running...');
@@ -35,15 +53,24 @@ app.use((err, req, res, next) => {
   });
 });
 
+// Start Server Immediately so localhost:5000 is always reachable
+const server = app.listen(PORT, () => {
+  console.log(`ArchMind Backend API is running on http://localhost:${PORT}`);
+});
+
 // Database Connection
-mongoose
-  .connect(process.env.MONGO_URI)
-  .then(() => {
-    console.log('Successfully connected to MongoDB');
-    app.listen(PORT, () => {
-      console.log(`Server is running on port ${PORT}`);
+if (!process.env.MONGO_URI) {
+  console.warn('WARNING: MONGO_URI is not defined in .env! Database features will be unavailable.');
+} else {
+  mongoose
+    .connect(process.env.MONGO_URI, {
+      serverSelectionTimeoutMS: 5000,
+    })
+    .then(() => {
+      console.log('Successfully connected to MongoDB');
+    })
+    .catch((err) => {
+      console.error('MongoDB connection error:', err.message);
+      console.error('Tip: If using MongoDB Atlas, ensure your current IP is whitelisted in Atlas Network Access (or set to 0.0.0.0/0), or check DNS connectivity for mongodb+srv://.');
     });
-  })
-  .catch((err) => {
-    console.error('MongoDB connection error:', err);
-  });
+}
