@@ -4,6 +4,8 @@
   "description": "ArchMind 2.0 - AI-Powered Software Architecture & Cloud Engineering Engine",
   "private": true,
   "scripts": {
+    "build": "npm --prefix frontend run build",
+    "vercel-build": "npm --prefix frontend run build",
     "start": "npm run dev:backend",
     "dev:backend": "npm --prefix backend run dev",
     "start:backend": "npm --prefix backend start",

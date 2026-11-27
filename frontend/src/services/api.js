@@ -1,7 +1,22 @@
 import axios from 'axios';
 
+// Normalize API baseURL for both local dev and production cloud deployments
+const getBaseURL = () => {
+  const envUrl = import.meta.env.VITE_API_URL;
+  if (!envUrl || envUrl.trim() === '') {
+    return '/api';
+  }
+  let cleanUrl = envUrl.trim().replace(/\/+$/, '');
+  // If the user provided a root domain (e.g., https://archmind.onrender.com), append /api
+  if (!cleanUrl.endsWith('/api')) {
+    cleanUrl = `${cleanUrl}/api`;
+  }
+  return cleanUrl;
+};
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  baseURL: getBaseURL(),
+  timeout: 120000, // 2-minute timeout for deep AI architecture synthesis
 });
 
 api.interceptors.request.use((config) => {
@@ -11,6 +26,22 @@ api.interceptors.request.use((config) => {
   }
   return config;
 });
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    // If backend returns 401 Unauthorized and user is on a protected route, clear stale token
+    if (error.response && error.response.status === 401) {
+      const currentPath = window.location.pathname;
+      if (currentPath !== '/login' && currentPath !== '/signup' && currentPath !== '/') {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        window.location.href = '/login';
+      }
+    }
+    return Promise.reject(error);
+  }
+);
 
 export const authAPI = {
   signup: (data) => api.post('/auth/signup', data),
