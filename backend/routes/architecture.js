@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const auth = require('../middleware/auth');
 const Generation = require('../models/Generation');
 const { analyzeRequirements } = require('../services/requirementAnalyzer');
@@ -148,16 +149,20 @@ router.post('/alternatives', auth, async (req, res) => {
 
     const { alternativesResult, aiMetadata } = await generateAlternatives(prompt, analyzedRequirements || null);
 
-    if (generationId) {
-      await Generation.findOneAndUpdate(
-        { _id: generationId, userId: req.user.id },
-        {
-          $set: {
-            alternatives: alternativesResult,
-            'aiMetadata.alternatives': aiMetadata,
-          },
-        }
-      );
+    if (generationId && mongoose.Types.ObjectId.isValid(String(generationId))) {
+      try {
+        await Generation.findOneAndUpdate(
+          { _id: generationId, userId: req.user.id },
+          {
+            $set: {
+              alternatives: alternativesResult,
+              'aiMetadata.alternatives': aiMetadata,
+            },
+          }
+        );
+      } catch (dbErr) {
+        console.warn('[ArchitectureRoute] Optional alternatives persistence skipped:', dbErr.message);
+      }
     }
 
     return res.json({
